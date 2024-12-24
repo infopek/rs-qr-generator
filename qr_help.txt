@@ -1,0 +1,81 @@
+- www.youtube.com/@infopek3221
+
+0100
+
+00011100
+
+ w	  w	 	w	.	y	o	u	t	u	    b		e	.	c			
+01110111 01110111 01110111 00101110 01111001 01101111 01110101 01110100 01110101 01100010 01100101 00101110 01100011 01101111 01101101 00101111 01000000 01101001 01101110 01100110 01101111 01110000 01100101 01101011 00110011 00110010 00110010 00110001
+  				xx
+
+
+#[arg(short, long, value_parser = clap::builder::PossibleValuesParser::new(["1", "2", "3", "4", "10", "25", "40"]))]
+
+
+- string to list of binary numbers 00010110
+- version 2 qr: 25 x 25
+- 
+- 'constants'
+	- upper left, right: 7x7 square: black, white, black, black (from out to in)
+	- bottom left: same shit
+	- white outline pointing inward
+	- bottom right: orientation thingy: skip 4 cells, then 5x5 square: black, white, black
+	- timing strips: connects squares (black edges) with alternating black and white (start: black), 
+		- 5 dots: version 1
+		- 9 dots: version 2
+- format strips
+	- upper left: fill next row and col
+	- upper right: fill row until end of square
+	- bottom left: fill until penultimate cell of square, then a black cell (constant)
+- data starts at bottom right
+	- 2x2 square at bottom right: format, read from right to left, from bottom to top
+		- 0001: num
+		- 0010: alphanum
+		- 0100: bin
+		- 1000: japanese kanji
+	- 2x4 after that: number of chars in message
+	- after that, 2x4 blocks in zig-zag: go from right to left, towards top
+		- MSB: bottom right cell
+		- LSB: top left cell
+		- e.g. 01110111:
+			BB
+			BW
+			BB
+			BW
+		- if barrier is hit, bypass and continue on next free cells following the rule
+		- last block may not be the end, also padding (4 bits, 0000)
+- error correction
+	- levels
+		- L (7% missing)
+		- M (14% missing)
+		- Q (25% missing)
+		- H (30% missing)
+	- indicated in format strips
+		- duplicate info (M level)
+			- top left, row (left -> right): place 2 cells (blue, yellow)
+			- if damaged, bottom left format strip also contains this
+			- three blue cells after in both copies
+		- rest of format strip: protect if the first layer is damaged
+			- low level: 000, high level: 111 (cube)
+			- if transmitted level vertex is closer to one, that was the intended
+			- hamming dist of n => can correct up to (n - 1) / 2 errors
+			- first 5 bits: 00000 to 11111, 5 dimensional cube, extend to 15 bits => hamming dist of max 7
+			- easiest way: lookup table
+			- doesn't really work for qr
+	- solomon reed
+		- take type, length, data, padding, and lay them out in ascii (8 bits)
+		- construct poly from numbers, m_0 * x^n + m_1 * x^(n-1) + ... + m_(n-1) * x^0
+		- define generator poly g(x), predefined for t EC codewords
+		- divide m(x) by g(x)
+			- use synthetic div
+			- init buffer of size t, zeroes
+			- first element of buffer is lead team
+			- multiply lead term by generator poly coef
+			- xor result with buffer to simulate subtraction in gf(2^8)
+			- shift buffer left and append next message byte
+		- remainder r(x) is the set of error correcting codewords
+		- convert back to binary, then append to qr code
+- masking
+	- 8 diff masks, apply all
+	- big one-color blocks are bad, assign score based on that (more blocks = higher score)
+	- code with the least score wins, final code
