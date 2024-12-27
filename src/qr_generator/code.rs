@@ -1,166 +1,129 @@
 use core::panic;
+use std::fs;
 
 use crate::qr_generator::cell::{Cell, Direction, State, Type};
 
-#[derive(Debug, Clone)]
-pub enum Version {
-    Version1,
-    Version2,
-    Version3,
-    Version4,
-    Version10,
-    Version25,
-    Version40,
+pub trait Code {
+    fn new(message: String) -> Self;
 }
 
-pub struct Code {
+pub struct Code2 {
     message: String,
-    version: Version,
-    size: u32,
     cells: Vec<Cell>,
 }
 
-enum Place {
-    TopLeft,
-    TopRight,
-    BottomLeft,
+impl Code for Code2 {
+    fn new(message: String) -> Self {
+        // Read base file, setup constants, types, and data travel directions
+        let contents = fs::read_to_string("qr-bases/ver2.txt")
+            .expect("Should have been able to read the file");
+        let lines: Vec<_> = contents.lines().collect();
+        let size: usize = lines[0].len();
+        let mut cells: Vec<Cell> = Vec::with_capacity(size * size);
+        for line in lines {
+            for c in line.chars() {
+                let cell = match parse_char(&c) {
+                    Ok(cell) => cell,
+                    Err(e) => {
+                        eprintln!("Error, could not create QR code: {e}");
+                        std::process::exit(1);
+                    }
+                };
+                cells.push(cell);
+            }
+        }
+
+        // Data in bytes + padding
+
+        Code2 { message, cells }
+    }
 }
 
-impl Code {
-    pub fn new(version: String, message: String) -> Code {
-        let (version, size) = match version.as_str() {
-            "1" => (Version::Version1, 21),
-            "2" => (Version::Version2, 25),
-            "3" => (Version::Version3, 29),
-            "4" => (Version::Version4, 33),
-            "10" => (Version::Version10, 57),
-            "25" => (Version::Version25, 117),
-            "40" => (Version::Version40, 177),
-            _ => panic!("Shouldn't happen"),
-        };
-        Code {
-            message,
-            version,
-            size,
-            cells: vec![Cell::new(); size as usize * size as usize],
+fn parse_char(c: &char) -> Result<Cell, Box<dyn std::error::Error>> {
+    let mut cell = Cell::new();
+    match c {
+        '1' => {
+            cell.dir = Some(Direction::North);
+            cell.r#type = Some(Type::Data);
         }
-    }
-
-    pub fn fill_constants(&mut self) {
-        match self.version {
-            Version::Version2 => self.fill_version2(),
-            _ => panic!("Shouldn't happen"),
+        '2' => {
+            cell.dir = Some(Direction::NorthWest);
+            cell.r#type = Some(Type::Data);
         }
-    }
-
-    pub fn get_message_bytes(&self) -> Vec<String> {
-        let bytes: Vec<String> = self
-            .message
-            .bytes()
-            .map(|byte| format!("{:08b}", byte))
-            .collect();
-        bytes
-    }
-
-    fn fill_version2(&mut self) {
-        self.create_big_square((0, 0), Place::TopLeft);
-        self.create_big_square((0, 18), Place::TopRight);
-        self.create_big_square((18, 0), Place::BottomLeft);
-
-        // Orientation square
-        self.create_small_square((16, 16));
-
-        // Timing strips
-        let (v_start, h_start) = ((8, 6), (6, 8));
-        for i in 0..=8 {
-            let state = match i % 2 {
-                0 => State::Black,
-                1 => State::White,
-                _ => panic!("Shouldn't happen"),
-            };
-
-            let cell_v: &mut Cell =
-                &mut self.cells[(v_start.0 + i) * self.size as usize + v_start.1];
-            cell_v.r#type = Type::Constant;
-            cell_v.dir = None;
-            cell_v.state = state.clone();
-
-            let cell_h: &mut Cell = &mut self.cells[h_start.0 * self.size as usize + h_start.1 + i];
-            cell_h.r#type = Type::Constant;
-            cell_h.dir = None;
-            cell_h.state = state.clone();
+        '3' => {
+            cell.dir = Some(Direction::West);
+            cell.r#type = Some(Type::Data);
         }
-
-        // Single black pixel
-
-        // Format strips
-    }
-
-    fn create_big_square(&mut self, start: (usize, usize), place: Place) {
-        for r in 0..7 {
-            for c in 0..7 {
-                let cell: &mut Cell =
-                    &mut self.cells[(r + start.0) * self.size as usize + (c + start.1)];
-                cell.r#type = Type::Constant;
-                cell.dir = None;
-                // Transform pos so that (0,0) is at center
-                let (r_t, c_t) = ((r as isize - 3).abs(), (c as isize - 3).abs());
-                cell.state = if (r_t == 2 || c_t == 2) && r_t < 3 && c_t < 3 {
-                    State::White
-                } else {
-                    State::Black
-                };
-            }
+        '4' => {
+            cell.dir = Some(Direction::SouthWest);
+            cell.r#type = Some(Type::Data);
         }
-
-        // White border pointing inward after square
-        let (x, y) = start;
-        let (v_start, h_start) = match place {
-            Place::TopLeft => ((x, y + 7), (x + 7, y)),
-            Place::TopRight => ((x, y - 1), (x + 7, y - 1)),
-            Place::BottomLeft => ((x - 1, y + 7), (x - 1, y)),
-        };
-
-        for i in 0..=7 {
-            // Vertical strip
-            let cell_v: &mut Cell =
-                &mut self.cells[(v_start.0 + i) * self.size as usize + v_start.1];
-            cell_v.r#type = Type::Constant;
-            cell_v.dir = None;
-            cell_v.state = State::White;
-
-            // Horizontal strip
-            let cell_h: &mut Cell = &mut self.cells[h_start.0 * self.size as usize + h_start.1 + i];
-            cell_h.r#type = Type::Constant;
-            cell_h.dir = None;
-            cell_h.state = State::White;
+        '5' => {
+            cell.dir = Some(Direction::South);
+            cell.r#type = Some(Type::Data);
         }
-    }
-
-    fn create_small_square(&mut self, start: (usize, usize)) {
-        for r in 0..5 {
-            for c in 0..5 {
-                let cell: &mut Cell =
-                    &mut self.cells[(r + start.0) * self.size as usize + (c + start.1)];
-                cell.r#type = Type::Constant;
-                cell.dir = None;
-
-                // Transform pos so that (0,0) is at center
-                let (r_t, c_t) = ((r as isize - 2).abs(), (c as isize - 2).abs());
-                cell.state = if r_t < 2 && c_t < 2 && r_t + c_t != 0 {
-                    State::White
-                } else {
-                    State::Black
-                };
-            }
+        '6' => {
+            cell.dir = Some(Direction::SoutEast);
+            cell.r#type = Some(Type::Data);
         }
-    }
+        '7' => {
+            cell.dir = Some(Direction::East);
+            cell.r#type = Some(Type::Data);
+        }
+        '8' => {
+            cell.dir = Some(Direction::NorthEast);
+            cell.r#type = Some(Type::Data);
+        }
+        'B' => {
+            cell.state = Some(State::One);
+            cell.r#type = Some(Type::Constant);
+        }
+        'W' => {
+            cell.state = Some(State::Zero);
+            cell.r#type = Some(Type::Constant);
+        }
+        'R' => {
+            cell.state = Some(State::One);
+            cell.r#type = Some(Type::Timing);
+        }
+        'T' => {
+            cell.state = Some(State::Zero);
+            cell.r#type = Some(Type::Timing);
+        }
+        'F' => {
+            cell.r#type = Some(Type::Format);
+        }
+        'G' => {
+            cell.dir = Some(Direction::Custom(-8, -1));
+            cell.r#type = Some(Type::Data);
+        }
+        'O' => {
+            cell.dir = Some(Direction::Custom(0, -2));
+            cell.r#type = Some(Type::Data);
+        }
+        'Q' => {
+            cell.dir = Some(Direction::Custom(2, 1));
+            cell.r#type = Some(Type::Data);
+        }
+        'U' => {
+            cell.dir = Some(Direction::Custom(-2, 1));
+            cell.r#type = Some(Type::Data);
+        }
+        'V' => {
+            cell.dir = Some(Direction::Custom(6, 1));
+            cell.r#type = Some(Type::Data);
+        }
+        'X' => {
+            cell.dir = Some(Direction::Custom(-6, 1));
+            cell.r#type = Some(Type::Data);
+        }
+        'E' => {
+            cell.r#type = Some(Type::Data);
+        }
+        _ => {
+            return Err("Could not parse char".into());
+        }
+    };
 
-    pub fn size(&self) -> &u32 {
-        &self.size
-    }
-
-    pub fn state_at(&self, pos: (u32, u32)) -> &State {
-        &self.cells[pos.0 as usize * *self.size() as usize + pos.1 as usize].state
-    }
+    Ok(cell)
 }

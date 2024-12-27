@@ -8,34 +8,35 @@ pub enum Direction {
     SouthWest,
     West,
     East,
+    Custom(i32, i32),
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum State {
-    Nothing,
-    Black,
-    White,
+    One,
+    Zero,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Type {
-    Undefined,
     Constant,
+    Format,
+    Timing,
     Data,
 }
 #[derive(Debug, Clone)]
 pub struct Cell {
     pub dir: Option<Direction>,
-    pub state: State,
-    pub r#type: Type,
+    pub state: Option<State>,
+    pub r#type: Option<Type>,
 }
 
 impl Cell {
     pub fn new() -> Cell {
         Cell {
             dir: None,
-            state: State::Nothing,
-            r#type: Type::Undefined,
+            state: None,
+            r#type: None,
         }
     }
 }

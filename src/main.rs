@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use clap::Parser;
 use export::qr_image::export_png;
 
-use crate::qr_generator::code::{Code, Version};
+use crate::qr_generator::code::{Code, Code2};
 
 pub mod export;
 pub mod qr_generator;
@@ -45,15 +45,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
         }
     }
-    println!("Your QR code will be saved at: {:?}", path);
 
-    let mut code = Code::new(ver, msg);
-    code.fill_constants();
+    let mut code = Code2::new(msg);
 
-    match export_png(&code, path) {
-        Ok(()) => println!("Happy happy happy!"),
-        Err(e) => eprintln!("Error: {}", e),
-    };
+    //match export_png(&code, &path) {
+    //    Ok(()) => println!("QR code saved to {:?}", &path),
+    //    Err(e) => eprintln!("Error: {}", e),
+    //};
 
     Ok(())
 }
