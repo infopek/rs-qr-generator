@@ -8,35 +8,18 @@
 // - Instead of txt, use spec files that have char encoding for the qr code specified in them
 // (direction, types, etc.)
 
+use std::fs;
 use std::path::PathBuf;
-use std::{fs, panic};
 
 use clap::Parser;
 use export::qr_image::export_png;
+use qr_generator::utils::get_qr_params;
 
 use crate::qr_generator::code::{Code, Code2};
+use crate::qr_generator::gf::GF256;
 
 pub mod export;
 pub mod qr_generator;
-
-#[derive(Debug, Clone)]
-pub enum Version {
-    Ver1,
-    Ver2,
-    Ver3,
-    Ver4,
-    Ver10,
-    Ver25,
-    Ver40,
-}
-
-/// Represents the error correction level
-pub enum Level {
-    L,
-    M,
-    Q,
-    H,
-}
 
 #[derive(Parser, Debug)]
 struct Args {
@@ -53,7 +36,7 @@ struct Args {
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Parse args
     let args = Args::parse();
-    let msg = args.message;
+    let message = args.message;
     let level = args.level;
     let output_path = args.output_path;
 
@@ -74,22 +57,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Generate QR code
     // TODO: Version should be dynamically chosen based on message and level
-    let level = match level.as_str() {
-        "L" => Level::L,
-        "M" => Level::M,
-        "Q" => Level::Q,
-        "H" => Level::H,
-        _ => {
-            panic!("Should have been caught by arg parser");
-        }
-    };
-    let version = get_version(&msg, &level);
-    let code = match version {
-        Version::Ver2 => Code2::new(msg, level),
-        _ => {
-            panic!("Not implemented");
-        }
-    };
+    let params = get_qr_params(&message, &level);
+    let gf256 = GF256::new();
+    let code = Code2::new(message, params, gf256).generate();
 
     match export_png(&code, &path) {
         Ok(()) => println!("QR code saved to {:?}", &path),
@@ -97,44 +67,4 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
 
     Ok(())
-}
-
-pub fn get_version(message: &str, level: &Level) -> Version {
-    const VERSION_PROGRESSION: [Version; 1] = [Version::Ver2];
-    for version in VERSION_PROGRESSION.iter() {
-        if can_fit(message, &version, level) {
-            return version.clone();
-        }
-    }
-
-    panic!("Message too large to fit in implemented versions");
-}
-
-pub fn max_capacity(version: &Version, level: &Level) -> usize {
-    const CAPACITIES: [usize; 4] = [32, 26, 20, 14];
-
-    let level_idx = match level {
-        Level::L => 0,
-        Level::M => 1,
-        Level::Q => 2,
-        Level::H => 3,
-    };
-
-    CAPACITIES[level_idx]
-}
-
-pub fn can_fit(message: &str, version: &Version, level: &Level) -> bool {
-    const METADATA_BYTES: [f64; 1] = [1.5];
-    let metadata_idx = match version {
-        Version::Ver2 => 0,
-        _ => {
-            panic!("Not implemented");
-        }
-    };
-
-    let max_capacity = max_capacity(version, level);
-    let metadata_bytes = METADATA_BYTES[metadata_idx];
-    let available_bytes = max_capacity as f64 - metadata_bytes;
-
-    message.len() as f64 <= available_bytes
 }

@@ -19,17 +19,13 @@ pub fn export_png(code: &impl Code, path: &PathBuf) -> Result<(), Box<dyn std::e
 
     for x in 0..code.size() {
         for y in 0..code.size() {
-            let mut color = match code.state_at(y, x) {
+            let color = match code.state_at(y, x) {
                 Some(state) => match state {
                     State::One => Rgb([0, 0, 0]),
                     State::Zero => Rgb([255, 255, 255]),
                 },
                 None => Rgb([128, 128, 128]),
             };
-
-            if code.type_at(y, x) == &Some(Type::Format) {
-                color = Rgb([128, 72, 32]);
-            }
 
             for dx in 0..cell_size {
                 for dy in 0..cell_size {

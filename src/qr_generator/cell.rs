@@ -4,7 +4,7 @@ pub enum Direction {
     NorthEast,
     NorthWest,
     South,
-    SoutEast,
+    SouthEast,
     SouthWest,
     West,
     East,
