@@ -127,15 +127,12 @@ impl Code2 {
             for col in 0..size {
                 if mask_fn(row, col) {
                     let cell = &mut self.cells[row * size + col];
-                    match cell.r#type {
-                        Some(Type::Data) | Some(Type::FixedData) => {
-                            cell.state = if cell.state == Some(State::One) {
-                                Some(State::Zero)
-                            } else {
-                                Some(State::One)
-                            };
-                        }
-                        _ => {}
+                    if let Some(Type::Data) = cell.r#type {
+                        cell.state = if cell.state == Some(State::One) {
+                            Some(State::Zero)
+                        } else {
+                            Some(State::One)
+                        };
                     }
                 }
             }
@@ -143,69 +140,70 @@ impl Code2 {
 
         // Format strips
         let format_poly = self.create_format_poly(mask_number);
-        let mut curr_pos = (8i32, 0i32);
-        let mut i = 0;
-        while i < 7 {
-            let bit = format_poly[i];
-            let cell = &mut self.cells[curr_pos.0 as usize * self.size + curr_pos.1 as usize];
-            if cell.r#type != Some(Type::Timing) {
-                cell.state = match bit {
-                    0 => Some(State::Zero),
-                    1 => Some(State::One),
-                    _ => panic!("Should not happen"),
-                };
-
-                i += 1;
-            }
-            curr_pos.1 += 1;
-        }
-        curr_pos = (8, 8);
-        while i < 15 {
-            let bit = format_poly[i];
-            let cell = &mut self.cells[curr_pos.0 as usize * self.size + curr_pos.1 as usize];
-            if cell.r#type != Some(Type::Timing) {
-                cell.state = match bit {
-                    0 => Some(State::Zero),
-                    1 => Some(State::One),
-                    _ => panic!("Should not happen"),
-                };
-
-                i += 1;
-            }
-            curr_pos.0 -= 1;
-        }
-
-        let mut curr_pos = (24, 8);
-        let mut i = 0;
-        while i < 7 {
-            let bit = format_poly[i];
-            let cell = &mut self.cells[curr_pos.0 as usize * self.size + curr_pos.1 as usize];
-            if cell.r#type != Some(Type::Timing) {
-                cell.state = match bit {
-                    0 => Some(State::Zero),
-                    1 => Some(State::One),
-                    _ => panic!("Should not happen"),
-                };
-
-                i += 1;
-            }
-            curr_pos.0 -= 1;
-        }
-        curr_pos = (8, 17);
-        while i < 15 {
-            let bit = format_poly[i];
-            let cell = &mut self.cells[curr_pos.0 as usize * self.size + curr_pos.1 as usize];
-            if cell.r#type != Some(Type::Timing) {
-                cell.state = match bit {
-                    0 => Some(State::Zero),
-                    1 => Some(State::One),
-                    _ => panic!("Should not happen"),
-                };
-
-                i += 1;
-            }
-            curr_pos.1 += 1;
-        }
+        self.append_format_strip(&format_poly);
+        //let mut curr_pos = (8i32, 0i32);
+        //let mut i = 0;
+        //while i < 7 {
+        //    let bit = format_poly[i];
+        //    let cell = &mut self.cells[curr_pos.0 as usize * self.size + curr_pos.1 as usize];
+        //    if cell.r#type != Some(Type::Timing) {
+        //        cell.state = match bit {
+        //            0 => Some(State::Zero),
+        //            1 => Some(State::One),
+        //            _ => panic!("Should not happen"),
+        //        };
+        //
+        //        i += 1;
+        //    }
+        //    curr_pos.1 += 1;
+        //}
+        //curr_pos = (8, 8);
+        //while i < 15 {
+        //    let bit = format_poly[i];
+        //    let cell = &mut self.cells[curr_pos.0 as usize * self.size + curr_pos.1 as usize];
+        //    if cell.r#type != Some(Type::Timing) {
+        //        cell.state = match bit {
+        //            0 => Some(State::Zero),
+        //            1 => Some(State::One),
+        //            _ => panic!("Should not happen"),
+        //        };
+        //
+        //        i += 1;
+        //    }
+        //    curr_pos.0 -= 1;
+        //}
+        //
+        //let mut curr_pos = (24, 8);
+        //let mut i = 0;
+        //while i < 7 {
+        //    let bit = format_poly[i];
+        //    let cell = &mut self.cells[curr_pos.0 as usize * self.size + curr_pos.1 as usize];
+        //    if cell.r#type != Some(Type::Timing) {
+        //        cell.state = match bit {
+        //            0 => Some(State::Zero),
+        //            1 => Some(State::One),
+        //            _ => panic!("Should not happen"),
+        //        };
+        //
+        //        i += 1;
+        //    }
+        //    curr_pos.0 -= 1;
+        //}
+        //curr_pos = (8, 17);
+        //while i < 15 {
+        //    let bit = format_poly[i];
+        //    let cell = &mut self.cells[curr_pos.0 as usize * self.size + curr_pos.1 as usize];
+        //    if cell.r#type != Some(Type::Timing) {
+        //        cell.state = match bit {
+        //            0 => Some(State::Zero),
+        //            1 => Some(State::One),
+        //            _ => panic!("Should not happen"),
+        //        };
+        //
+        //        i += 1;
+        //    }
+        //    curr_pos.1 += 1;
+        //}
         self
     }
 
@@ -340,6 +338,40 @@ impl Code2 {
 
         message_poly
     }
+
+    fn append_format_strip(&mut self, format_poly: &[u8]) {
+        let mut process_bits = |curr_pos: &mut (i32, i32),
+                                increment: (i32, i32),
+                                range: std::ops::Range<usize>| {
+            let format_poly_iter = &mut format_poly[range.start..].iter();
+            for _i in range {
+                let cell = &mut self.cells[curr_pos.0 as usize * self.size + curr_pos.1 as usize];
+                if cell.r#type != Some(Type::Timing) {
+                    if let Some(&bit) = format_poly_iter.next() {
+                        cell.state = match bit {
+                            0 => Some(State::Zero),
+                            1 => Some(State::One),
+                            _ => panic!("Should not happen"),
+                        };
+                    }
+                }
+
+                curr_pos.0 += increment.0;
+                curr_pos.1 += increment.1;
+            }
+        };
+
+        let regions = [
+            ((8, 0), (0, 1), 0..8),
+            ((8, 8), (-1, 0), 7..16),
+            ((24, 8), (-1, 0), 0..7),
+            ((8, 17), (0, 1), 7..15),
+        ];
+
+        for (mut curr_pos, increment, range) in regions.iter() {
+            process_bits(&mut curr_pos, *increment, range.clone());
+        }
+    }
 }
 
 fn parse_char(c: &char) -> Result<Cell, Box<dyn std::error::Error>> {
@@ -419,14 +451,6 @@ fn parse_char(c: &char) -> Result<Cell, Box<dyn std::error::Error>> {
         'X' => {
             cell.dir = Some(Direction::Custom(-6, 1));
             cell.r#type = Some(Type::Data);
-        }
-        'N' => {
-            cell.dir = Some(Direction::West);
-            cell.r#type = Some(Type::FixedData);
-        }
-        'M' => {
-            cell.dir = Some(Direction::NorthEast);
-            cell.r#type = Some(Type::FixedData);
         }
         'E' => {
             cell.r#type = Some(Type::Data);

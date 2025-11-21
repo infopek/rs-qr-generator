@@ -23,8 +23,8 @@ pub enum Type {
     Format,
     Timing,
     Data,
-    FixedData,
 }
+
 #[derive(Debug, Clone)]
 pub struct Cell {
     pub dir: Option<Direction>,

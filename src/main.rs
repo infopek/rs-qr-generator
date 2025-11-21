@@ -28,9 +28,6 @@ struct Args {
 
     #[arg(short, long, value_parser = clap::builder::PossibleValuesParser::new(["L", "M", "Q", "H"]))]
     level: String,
-
-    #[arg(short, long)]
-    output_path: PathBuf,
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -38,22 +35,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args = Args::parse();
     let message = args.message;
     let level = args.level;
-    let output_path = args.output_path;
-
-    // Create output path if does not exist
-    let mut path = output_path.clone();
-    if path.extension() != Some("png".as_ref()) {
-        path.set_extension("png");
-    }
-
-    if let Some(parent) = path.parent() {
-        if !parent.exists() {
-            if let Err(e) = fs::create_dir_all(parent) {
-                eprintln!("Failed to create directory: {}", e);
-                std::process::exit(1);
-            }
-        }
-    }
+    let mut output_path = PathBuf::new();
+    output_path.push(".");
+    output_path.push("qr-output");
+    output_path.push("qr.png");
 
     // Generate QR code
     // TODO: Version should be dynamically chosen based on message and level
@@ -61,8 +46,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let gf256 = GF256::new();
     let code = Code2::new(message, params, gf256).generate();
 
-    match export_png(&code, &path) {
-        Ok(()) => println!("QR code saved to {:?}", &path),
+    match export_png(&code, &output_path) {
+        Ok(()) => println!("QR code saved to {:?}", &output_path),
         Err(e) => eprintln!("Error: {}", e),
     };
 

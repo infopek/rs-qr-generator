@@ -1,3 +1,5 @@
+/// Huge thanks to https://dev.to/maxart2501/let-s-develop-a-qr-code-generator-part-iii-error-correction-1kbm
+
 pub struct GF256 {
     exp: Vec<u8>,
     log: Vec<u8>,
@@ -45,10 +47,9 @@ impl GF256 {
     fn poly_mul(&self, lhs: &[u8], rhs: &[u8]) -> Vec<u8> {
         let mut coeffs: Vec<u8> = vec![0; lhs.len() + rhs.len() - 1];
 
-        for i in 0..coeffs.len() {
-            let mut coeff = 0;
-            for p1_idx in 0..=i {
-                let p2_idx = i - p1_idx;
+        for (idx, coeff) in coeffs.iter_mut().enumerate() {
+            for p1_idx in 0..=idx {
+                let p2_idx = idx - p1_idx;
                 let mut a = 0;
                 let mut b = 0;
                 if p1_idx < lhs.len() {
@@ -57,9 +58,8 @@ impl GF256 {
                 if p2_idx < rhs.len() {
                     b = rhs[p2_idx];
                 }
-                coeff ^= self.mul(a, b);
+                *coeff ^= self.mul(a, b);
             }
-            coeffs[i] = coeff;
         }
 
         coeffs
